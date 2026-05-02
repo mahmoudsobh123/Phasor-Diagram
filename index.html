@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Phasor & Flux Diagram (Centered Labels)</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f7f6; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .header-section { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); color: white; padding: 2rem 0; border-radius: 0 0 20px 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .card-custom { background: white; border-radius: 12px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); border: none; padding: 1.5rem; margin-bottom: 1rem; }
+        .svg-container { background-color: #ffffff; border: 2px dashed #dee2e6; border-radius: 10px; width: 100%; height: 550px; position: relative; }
+        .legend-box { background: #e9ecef; padding: 1rem; border-radius: 8px; font-size: 0.85rem; }
+        .color-box { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
+    </style>
+</head>
+<body>
+
+    <div class="header-section text-center mb-4">
+        <div class="container">
+            <h2 class="fw-bold">Phasor Diagram With & Without Armature Reaction</h2>
+        </div>
+    </div>
+
+    <div class="container mb-5">
+        <div class="row">
+            
+            <div class="col-lg-4 mb-4">
+                
+                <div class="card card-custom">
+                    <h6 class="text-primary border-bottom pb-2 mb-3">1. Power Factor State</h6>
+                    <div class="btn-group w-100 mb-3" role="group">
+                        <button type="button" id="btn-lag" class="btn btn-outline-primary active" onclick="setPFState('lagging')">Lagging</button>
+                        <button type="button" id="btn-unity" class="btn btn-outline-primary" onclick="setPFState('unity')">Unity</button>
+                        <button type="button" id="btn-lead" class="btn btn-outline-primary" onclick="setPFState('leading')">Leading</button>
+                    </div>
+                    <input type="range" class="form-range" id="pf-slider" min="-90" max="90" step="1" value="-30" oninput="updatePhasor()">
+                    <div class="text-center fw-bold text-success mt-1" id="pf-val-badge">-30° (Lagging)</div>
+                </div>
+
+                <div class="card card-custom">
+                    <h6 class="text-primary border-bottom pb-2 mb-3">2. Machine Parameters</h6>
+                    
+                    <label class="form-label d-flex justify-content-between small fw-bold"><span>Armature Current (Ia)</span> <span id="ia-val">40 A</span></label>
+                    <input type="range" class="form-range mb-3" id="ia-slider" min="10" max="80" step="1" value="40" oninput="updatePhasor()">
+
+                    <label class="form-label d-flex justify-content-between small fw-bold"><span>Armature Resistance (Ra)</span> <span id="ra-val">0.5 Ω</span></label>
+                    <input type="range" class="form-range mb-3" id="ra-slider" min="0.1" max="1.5" step="0.1" value="0.5" oninput="updatePhasor()">
+
+                    <label class="form-label d-flex justify-content-between small fw-bold"><span>Leakage Reactance (Xa)</span> <span id="xa-val">0.8 Ω</span></label>
+                    <input type="range" class="form-range mb-3" id="xa-slider" min="0.2" max="2.0" step="0.1" value="0.8" oninput="updatePhasor()">
+
+                    <div class="form-check form-switch mt-3 mb-2">
+                        <input class="form-check-input fs-5" type="checkbox" id="ar-toggle" checked onchange="updatePhasor()">
+                        <label class="form-check-label fw-bold text-danger pt-1 ms-2" for="ar-toggle">Armature Reaction (Xm & Flux)</label>
+                    </div>
+                    <input type="range" class="form-range" id="xm-slider" min="0.5" max="3.0" step="0.1" value="1.2" oninput="updatePhasor()">
+                    <div class="text-end small fw-bold text-muted" id="xm-val">1.2 Ω</div>
+                </div>
+
+            </div>
+
+            <div class="col-lg-8 mb-4">
+                <div class="card card-custom h-100">
+                    <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+                        <h5 class="text-primary m-0">Vector Diagram (Voltages & Fluxes)</h5>
+                        <div class="fw-bold fs-5 text-dark" id="calc-ea">Ea = 0 V</div>
+                    </div>
+                    
+                    <div class="svg-container d-flex justify-content-center align-items-center">
+                        <svg id="phasorSVG" viewBox="0 0 600 550" width="100%" height="100%">
+                            <line x1="50" y1="300" x2="550" y2="300" stroke="#e0e0e0" stroke-dasharray="5"/>
+                            <line x1="200" y1="50" x2="200" y2="500" stroke="#e0e0e0" stroke-dasharray="5"/>
+                            
+                            <line id="vec-v" x1="200" y1="300" x2="350" y2="300" stroke="#000" stroke-width="3" marker-end="url(#arrow-v)"/>
+                            <text x="360" y="305" font-weight="bold">Va</text>
+                            
+                            <line id="vec-ia" x1="200" y1="300" x2="250" y2="350" stroke="#dc3545" stroke-width="2" marker-end="url(#arrow-ia)"/>
+                            <text id="lbl-ia" fill="#dc3545" font-weight="bold">Ia</text>
+                            
+                            <line id="vec-iara" x1="350" y1="300" x2="380" y2="330" stroke="#fd7e14" stroke-width="2" marker-end="url(#arrow-iara)"/>
+                            <text id="lbl-iara" fill="#fd7e14" font-size="12" font-weight="bold">IaRa</text>
+
+                            <line id="vec-iaxa" x1="380" y1="330" x2="410" y2="250" stroke="#6f42c1" stroke-width="2" marker-end="url(#arrow-iaxa)"/>
+                            <text id="lbl-iaxa" fill="#6f42c1" font-size="12" font-weight="bold">jIaXa</text>
+
+                            <line id="vec-ee" x1="200" y1="300" x2="410" y2="250" stroke="#0dcaf0" stroke-width="2" marker-end="url(#arrow-ee)"/>
+                            <text id="lbl-ee" fill="#0dcaf0" font-weight="bold" font-size="14">Ee</text>
+
+                            <line id="vec-ea" x1="200" y1="300" x2="450" y2="150" stroke="#0d6efd" stroke-width="3" marker-end="url(#arrow-ea)"/>
+                            <text id="lbl-ea" fill="#0d6efd" font-weight="bold" font-size="16">Ea</text>
+
+                            <line id="vec-ear" x1="450" y1="150" x2="410" y2="250" stroke="#20c997" stroke-width="2" marker-end="url(#arrow-ear)"/>
+                            <text id="lbl-ear" fill="#20c997" font-size="14" font-weight="bold">Ear</text>
+
+                            <g id="flux-group">
+                                <line id="vec-phip" x1="200" y1="300" x2="100" y2="150" stroke="#d63384" stroke-width="2" stroke-dasharray="4" marker-end="url(#arrow-phip)"/>
+                                <text id="lbl-phip" fill="#d63384" font-weight="bold" font-style="italic">Φp</text>
+
+                                <line id="vec-phie" x1="200" y1="300" x2="150" y2="180" stroke="#0a58ca" stroke-width="2" stroke-dasharray="4" marker-end="url(#arrow-phie)"/>
+                                <text id="lbl-phie" fill="#0a58ca" font-weight="bold" font-style="italic">Φe</text>
+
+                                <line id="vec-phiar" x1="100" y1="150" x2="150" y2="180" stroke="#198754" stroke-width="2" stroke-dasharray="4" marker-end="url(#arrow-phiar)"/>
+                                <text id="lbl-phiar" fill="#198754" font-weight="bold" font-style="italic">Φar</text>
+                            </g>
+
+                            <defs>
+                                <marker id="arrow-v" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#000"/></marker>
+                                <marker id="arrow-ia" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#dc3545"/></marker>
+                                <marker id="arrow-iara" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#fd7e14"/></marker>
+                                <marker id="arrow-iaxa" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#6f42c1"/></marker>
+                                <marker id="arrow-ee" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0dcaf0"/></marker>
+                                <marker id="arrow-ea" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0d6efd"/></marker>
+                                <marker id="arrow-ear" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#20c997"/></marker>
+                                <marker id="arrow-phip" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#d63384"/></marker>
+                                <marker id="arrow-phie" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0a58ca"/></marker>
+                                <marker id="arrow-phiar" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#198754"/></marker>
+                            </defs>
+                        </svg>
+                    </div>
+
+                    <div class="legend-box mt-3 row">
+                        <div class="col-6 mb-2"><strong>Voltages:</strong></div>
+                        <div class="col-6 mb-2"><strong>Fluxes:</strong></div>
+                        
+                        <div class="col-6"><span class="color-box" style="background: #000;"></span> Va (Terminal Voltage)</div>
+                        <div class="col-6" id="leg-phip"><span class="color-box" style="background: #d63384;"></span> Φp (Pole Flux)</div>
+                        
+                        <div class="col-6"><span class="color-box" style="background: #0dcaf0;"></span> Ee (Effective EMF)</div>
+                        <div class="col-6" id="leg-phie"><span class="color-box" style="background: #0a58ca;"></span> Φe (Effective Flux)</div>
+                        
+                        <div class="col-6" id="leg-ea"><span class="color-box" style="background: #0d6efd;"></span> Ea (No-Load EMF)</div>
+                        <div class="col-6" id="leg-phiar"><span class="color-box" style="background: #198754;"></span> Φar (Armature Flux)</div>
+
+                        <div class="col-12 mt-2" id="leg-ear"><span class="color-box" style="background: #20c997;"></span> Ear (Armature Reaction Drop)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const Va = 150;     // Fixed Va pixel magnitude
+        const cx = 200;     // Origin X shifted to fit fluxes
+        const cy = 300;     // Origin Y shifted to fit fluxes
+        const k_flux = 0.8; // Scaling factor to fit flux vectors nicely
+
+        function setPFState(state) {
+            const pfSlider = document.getElementById('pf-slider');
+            if (state === 'lagging') pfSlider.value = -30;
+            else if (state === 'unity') pfSlider.value = 0;
+            else if (state === 'leading') pfSlider.value = 30;
+            updatePhasor();
+        }
+
+        function updatePhasor() {
+            // Get inputs
+            const Ia = parseFloat(document.getElementById('ia-slider').value);
+            const thetaDeg = parseFloat(document.getElementById('pf-slider').value);
+            const Ra = parseFloat(document.getElementById('ra-slider').value);
+            const Xa = parseFloat(document.getElementById('xa-slider').value);
+            const Xm = parseFloat(document.getElementById('xm-slider').value);
+            const withAR = document.getElementById('ar-toggle').checked;
+
+            // UI Updates
+            let pfState = thetaDeg < 0 ? "Lagging" : (thetaDeg > 0 ? "Leading" : "Unity");
+            document.getElementById('pf-val-badge').innerText = `${thetaDeg}° (${pfState})`;
+            document.getElementById('ia-val').innerText = `${Ia} A`;
+            document.getElementById('ra-val').innerText = `${Ra} Ω`;
+            document.getElementById('xa-val').innerText = `${Xa} Ω`;
+            document.getElementById('xm-val').innerText = `${Xm} Ω`;
+            document.getElementById('xm-slider').disabled = !withAR;
+
+            // Math Logic
+            const thetaRad = thetaDeg * Math.PI / 180;
+            const Iax = Ia * Math.cos(thetaRad);
+            const Iay = Ia * Math.sin(thetaRad); 
+
+            // 1. Ia Vector
+            document.getElementById('vec-ia').setAttribute('x2', cx + Iax);
+            document.getElementById('vec-ia').setAttribute('y2', cy - Iay);
+            document.getElementById('lbl-ia').setAttribute('x', cx + Iax + 5);
+            document.getElementById('lbl-ia').setAttribute('y', cy - Iay + 15);
+
+            // 2. Va tip coordinates
+            const va_tip_x = cx + Va;
+            const va_tip_y = cy;
+
+            // 3. IaRa Vector
+            const iara_x = Iax * Ra;
+            const iara_y = Iay * Ra;
+            const ra_tip_x = va_tip_x + iara_x;
+            const ra_tip_y = va_tip_y - iara_y;
+            
+            document.getElementById('vec-iara').setAttribute('x1', va_tip_x);
+            document.getElementById('vec-iara').setAttribute('y1', va_tip_y);
+            document.getElementById('vec-iara').setAttribute('x2', ra_tip_x);
+            document.getElementById('vec-iara').setAttribute('y2', ra_tip_y);
+            // Label centered on IaRa line
+            document.getElementById('lbl-iara').setAttribute('x', (va_tip_x + ra_tip_x)/2 + 5);
+            document.getElementById('lbl-iara').setAttribute('y', (va_tip_y + ra_tip_y)/2 + (thetaDeg > 0 ? -5 : 15));
+
+            // 4. jIaXa Vector
+            const iaxa_x = -Iay * Xa;
+            const iaxa_y = Iax * Xa;
+            const xa_tip_x = ra_tip_x + iaxa_x;
+            const xa_tip_y = ra_tip_y - iaxa_y;
+
+            document.getElementById('vec-iaxa').setAttribute('x1', ra_tip_x);
+            document.getElementById('vec-iaxa').setAttribute('y1', ra_tip_y);
+            document.getElementById('vec-iaxa').setAttribute('x2', xa_tip_x);
+            document.getElementById('vec-iaxa').setAttribute('y2', xa_tip_y);
+            // Label centered on jIaXa line
+            document.getElementById('lbl-iaxa').setAttribute('x', (ra_tip_x + xa_tip_x)/2 + 8);
+            document.getElementById('lbl-iaxa').setAttribute('y', (ra_tip_y + xa_tip_y)/2);
+
+            // 5. Ee (Effective EMF)
+            document.getElementById('vec-ee').setAttribute('x2', xa_tip_x);
+            document.getElementById('vec-ee').setAttribute('y2', xa_tip_y);
+            // Label centered on Ee line
+            document.getElementById('lbl-ee').setAttribute('x', (cx + xa_tip_x)/2 - 5);
+            document.getElementById('lbl-ee').setAttribute('y', (cy + xa_tip_y)/2 - 12);
+            
+            const e_math_x = Va + iara_x + iaxa_x;
+            const e_math_y = iara_y + iaxa_y;
+            const EeMag = Math.sqrt(e_math_x**2 + e_math_y**2);
+
+            // 6. Handle Armature Reaction & Fluxes
+            if (withAR) {
+                document.getElementById('vec-ear').style.display = 'block';
+                document.getElementById('lbl-ear').style.display = 'block';
+                document.getElementById('vec-ea').style.display = 'block';
+                document.getElementById('lbl-ea').style.display = 'block';
+                document.getElementById('flux-group').style.display = 'block';
+                
+                document.getElementById('leg-ea').style.opacity = '1';
+                document.getElementById('leg-ear').style.opacity = '1';
+                document.getElementById('leg-phip').style.opacity = '1';
+                document.getElementById('leg-phie').style.opacity = '1';
+                document.getElementById('leg-phiar').style.opacity = '1';
+
+                const iaxm_x = -Iay * Xm;
+                const iaxm_y = Iax * Xm;
+                
+                const ea_math_x = e_math_x + iaxm_x;
+                const ea_math_y = e_math_y + iaxm_y;
+                const ea_tip_x = cx + ea_math_x;
+                const ea_tip_y = cy - ea_math_y;
+
+                // Final Ea Vector
+                document.getElementById('vec-ea').setAttribute('x2', ea_tip_x);
+                document.getElementById('vec-ea').setAttribute('y2', ea_tip_y);
+                // Label centered on Ea line
+                document.getElementById('lbl-ea').setAttribute('x', (cx + ea_tip_x)/2 - 10);
+                document.getElementById('lbl-ea').setAttribute('y', (cy + ea_tip_y)/2 - 18);
+
+                // Ear Vector (From Ea tip to Ee tip)
+                document.getElementById('vec-ear').setAttribute('x1', ea_tip_x);
+                document.getElementById('vec-ear').setAttribute('y1', ea_tip_y);
+                document.getElementById('vec-ear').setAttribute('x2', xa_tip_x);
+                document.getElementById('vec-ear').setAttribute('y2', xa_tip_y);
+                // Label centered on Ear line
+                document.getElementById('lbl-ear').setAttribute('x', (ea_tip_x + xa_tip_x)/2 + 10);
+                document.getElementById('lbl-ear').setAttribute('y', (ea_tip_y + xa_tip_y)/2 + 5);
+
+                const EaMag = Math.sqrt(ea_math_x**2 + ea_math_y**2);
+                document.getElementById('calc-ea').innerText = `Ea = ${Math.round(EaMag)} V`;
+
+                // --- FLUX CALCULATIONS ---
+                const phip_math_x = -ea_math_y * k_flux;
+                const phip_math_y = ea_math_x * k_flux;
+                const phip_tip_x = cx + phip_math_x;
+                const phip_tip_y = cy - phip_math_y;
+
+                const phie_math_x = -e_math_y * k_flux;
+                const phie_math_y = e_math_x * k_flux;
+                const phie_tip_x = cx + phie_math_x;
+                const phie_tip_y = cy - phie_math_y;
+
+                document.getElementById('vec-phip').setAttribute('x2', phip_tip_x);
+                document.getElementById('vec-phip').setAttribute('y2', phip_tip_y);
+                document.getElementById('lbl-phip').setAttribute('x', phip_tip_x - 20);
+                document.getElementById('lbl-phip').setAttribute('y', phip_tip_y - 5);
+
+                document.getElementById('vec-phie').setAttribute('x2', phie_tip_x);
+                document.getElementById('vec-phie').setAttribute('y2', phie_tip_y);
+                document.getElementById('lbl-phie').setAttribute('x', phie_tip_x + 5);
+                document.getElementById('lbl-phie').setAttribute('y', phie_tip_y - 10);
+
+                document.getElementById('vec-phiar').setAttribute('x1', phip_tip_x);
+                document.getElementById('vec-phiar').setAttribute('y1', phip_tip_y);
+                document.getElementById('vec-phiar').setAttribute('x2', phie_tip_x);
+                document.getElementById('vec-phiar').setAttribute('y2', phie_tip_y);
+                document.getElementById('lbl-phiar').setAttribute('x', (phip_tip_x + phie_tip_x)/2 - 30);
+                document.getElementById('lbl-phiar').setAttribute('y', (phip_tip_y + phie_tip_y)/2 + 20);
+
+            } else {
+                document.getElementById('vec-ear').style.display = 'none';
+                document.getElementById('lbl-ear').style.display = 'none';
+                document.getElementById('vec-ea').style.display = 'none';
+                document.getElementById('lbl-ea').style.display = 'none';
+                document.getElementById('flux-group').style.display = 'none';
+
+                document.getElementById('leg-ea').style.opacity = '0.3';
+                document.getElementById('leg-ear').style.opacity = '0.3';
+                document.getElementById('leg-phip').style.opacity = '0.3';
+                document.getElementById('leg-phie').style.opacity = '0.3';
+                document.getElementById('leg-phiar').style.opacity = '0.3';
+
+                document.getElementById('calc-ea').innerText = `Ee = ${Math.round(EeMag)} V`;
+            }
+        }
+
+        window.onload = updatePhasor;
+    </script>
+</body>
+</html>
